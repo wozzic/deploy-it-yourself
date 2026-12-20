@@ -1,0 +1,25 @@
+#!/bin/sh
+# Pre-commit hook: refuse any commit whose staged changes contain a secret.
+#
+# Git runs this before every commit, because this repo's local config has
+#   core.hooksPath = .githooks
+# (set once per clone with: git config core.hooksPath .githooks).
+# On Windows, Git for Windows runs it with its own bundled sh.
+#
+# If gitleaks is missing, the commit is refused (fail closed): a hook that
+# silently does nothing would look like protection without being any.
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "pre-commit: gitleaks was not found, so this commit is refused." >&2
+    echo "Install it (for example: scoop install gitleaks) and try again." >&2
+    exit 1
+fi
+
+# Scan only what is staged for this commit. --redact keeps the secret itself
+# out of the terminal output. gitleaks exits non-zero if it finds anything.
+if ! gitleaks git --pre-commit --staged --redact --verbose --no-banner; then
+    echo "" >&2
+    echo "pre-commit: commit refused. gitleaks found a possible secret (see above)." >&2
+    echo "Remove it from the staged files, then commit again." >&2
+    exit 1
+fi
